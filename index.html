@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Das ultimative Glücksrad</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; text-align: center; background: #121212; color: white; margin: 0; overflow: hidden; }
+        .wheel-container { position: relative; width: 450px; margin: 20px auto; }
+        #canvas { border: 10px solid #333; border-radius: 50%; background: white; }
+        .arrow { 
+            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 25px solid transparent; border-right: 25px solid transparent;
+            border-top: 50px solid #ff4757; z-index: 10;
+        }
+        #info { font-size: 30px; margin: 20px; min-height: 40px; color: #1e90ff; font-weight: bold; }
+        .btn { 
+            padding: 15px 60px; font-size: 24px; cursor: pointer; 
+            background: #1e90ff; color: white; border: none; border-radius: 50px; 
+            box-shadow: 0 5px 15px rgba(30,144,255,0.4);
+        }
+        .btn:disabled { background: #555; box-shadow: none; cursor: not-allowed; }
+
+        /* Admin Menü Styling */
+        #adminMenu { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 1000; overflow-y: auto; padding: 20px;
+        }
+        .menu-content { max-width: 500px; margin: auto; background: #222; padding: 20px; border-radius: 15px; }
+        .input-row { display: flex; justify-content: space-between; margin-bottom: 10px; background: #333; padding: 10px; border-radius: 8px; }
+        input { padding: 8px; border-radius: 5px; border: none; }
+        .name-in { width: 60%; }
+        .prob-in { width: 20%; }
+    </style>
+</head>
+<body>
+
+    <div id="info">Wer gewinnt?</div>
+    
+    <div class="wheel-container">
+        <div class="arrow"></div>
+        <canvas id="canvas" width="450" height="450"></canvas>
+    </div>
+
+    <br>
+    <button id="spinBtn" class="btn" onclick="drehen()">START</button>
+
+    <div id="adminMenu">
+        <div class="menu-content">
+            <h2>⚙️ Rad-Konfiguration</h2>
+            <div id="inputsList"></div>
+            <button onclick="addPerson()" style="background: #2ed573; padding: 10px; border-radius: 5px; border: none; color: white; cursor: pointer; margin-top: 10px;">+ Person hinzufügen</button>
+            <hr>
+            <p>Gesamt-Chance: <span id="totalProb">0</span>% (Sollte 100 sein!)</p>
+            <button class="btn" onclick="saveSettings()" style="font-size: 16px; padding: 10px 30px;">Speichern & Schließen</button>
+        </div>
+    </div>
+
+    <script>
+        // Start-Setup
+        let participants = [
+            { name: "Felix", prob: 80, color: "#2ed573" },
+            { name: "Rosalie", prob: 10, color: "#ff4757" },
+            { name: "Lea", prob: 10, color: "#eccc68" },
+            { name: "Benett", prob: 0, color: "#5352ed" }
+        ];
+
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        let startAngle = 0;
+
+        function drawWheel() {
+            const count = participants.length;
+            const arc = (2 * Math.PI) / count;
+            ctx.clearRect(0, 0, 450, 450);
+            
+            participants.forEach((p, i) => {
+                const angle = startAngle + i * arc;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.moveTo(225, 225);
+                ctx.arc(225, 225, 225, angle, angle + arc);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(0,0,0,0.2)";
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(225, 225);
+                ctx.rotate(angle + arc / 2);
+                ctx.fillStyle = "white";
+                ctx.font = "bold 18px Arial";
+                ctx.textAlign = "right";
+                ctx.fillText(p.name, 210, 10);
+                ctx.restore();
+            });
+        }
+
+        function drehen() {
+            const btn = document.getElementById("spinBtn");
+            btn.disabled = true;
+            document.getElementById("info").innerText = "Dreht...";
+
+            const rand = Math.random() * 100;
+            let currentSum = 0;
+            let winnerIndex = 0;
+
+            for (let i = 0; i < participants.length; i++) {
+                currentSum += participants[i].prob;
+                if (rand <= currentSum) {
+                    winnerIndex = i;
+                    break;
+                }
+            }
+
+            const arc = (2 * Math.PI) / participants.length;
+            const rounds = (8 + Math.random() * 5) * 2 * Math.PI;
+            const targetAngle = (1.5 * Math.PI) - (winnerIndex * arc) - (arc / 2);
+            const totalRotation = rounds + targetAngle - (startAngle % (2 * Math.PI));
+
+            const duration = 5000;
+            const startTime = performance.now();
+            const initialAngle = startAngle;
+
+            function animate(time) {
+                let progress = (time - startTime) / duration;
+                if (progress > 1) progress = 1;
+                
+                let ease = 1 - Math.pow(1 - progress, 4);
+                startAngle = initialAngle + (ease * totalRotation);
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    document.getElementById("info").innerText = "🏆 " + participants[winnerIndex].name + "!";
+                    btn.disabled = false;
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // --- Geheim-Mechanismus ---
+        let cheatCode = "";
+        window.addEventListener('keydown', (e) => {
+            cheatCode += e.key.toLowerCase();
+            if (cheatCode.includes("cheat123")) {
+                document.getElementById("adminMenu").style.display = "block";
+                buildMenu();
+                cheatCode = ""; 
+            }
+            if (cheatCode.length > 20) cheatCode = ""; 
+        });
+
+        function addPerson() {
+            const colors = ["#ff6b81", "#70a1ff", "#7bed9f", "#eccc68", "#ffa502", "#ff4757"];
+            participants.push({ name: "Neu", prob: 0, color: colors[Math.floor(Math.random()*colors.length)] });
+            buildMenu();
+        }
+
+        function buildMenu() {
+            const list = document.getElementById("inputsList");
+            list.innerHTML = "";
+            let total = 0;
+            participants.forEach((p, i) => {
+                total += p.prob;
+                list.innerHTML += `
+                    <div class="input-row">
+                        <input class="name-in" type="text" value="${p.name}" onchange="updateVal(${i}, 'name', this.value)">
+                        <input class="prob-in" type="number" value="${p.prob}" onchange="updateVal(${i}, 'prob', this.value)"> %
+                    </div>`;
+            });
+            document.getElementById("totalProb").innerText = total;
+        }
+
+        function updateVal(index, key, val) {
+            if (key === 'prob') participants[index].prob = parseInt(val) || 0;
+            else participants[index].name = val;
+            let total = participants.reduce((s, p) => s + p.prob, 0);
+            document.getElementById("totalProb").innerText = total;
+        }
+
+        function saveSettings() {
+            document.getElementById("adminMenu").style.display = "none";
+            drawWheel();
+        }
+
+        drawWheel();
+    </script>
+</body>
+</html>
